@@ -460,6 +460,7 @@ export class BoardScene {
   private particles: ParticleItem[] = [];
   private coinGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.055, 8);
   private confettiGeo = new THREE.BoxGeometry(0.14, 0.03, 0.18);
+  private particleMatCache = new Map<string, THREE.MeshStandardMaterial>();
 
   private podiumGroup: THREE.Group | null = null;
   private podiumActive = false;
@@ -486,6 +487,13 @@ export class BoardScene {
   private cameraTargetSeat = 0;
   private cameraPos = new THREE.Vector3(0, 18.5, 21.5);
   private cameraLook = new THREE.Vector3(0, 0.4, 0.6);
+  private tmpDesiredPos = new THREE.Vector3();
+  private tmpDesiredLook = new THREE.Vector3();
+  private tmpVecA = new THREE.Vector3();
+  private tmpVecB = new THREE.Vector3();
+  private tmpVecC = new THREE.Vector3();
+  private tmpUp = new THREE.Vector3(0, 1, 0);
+  private tmpHopPos = new THREE.Vector3();
 
   constructor(aspect: number) {
     this.scene = new THREE.Scene();
@@ -748,13 +756,13 @@ export class BoardScene {
   }
 
   private spawnGoldSparkleBurstAt(origin: THREE.Vector3, count = 16): void {
-    const coinMat = makeMat('#ffd700', {
+    const coinMat = this.getParticleMat('gold_sparkle_coin', '#ffd700', {
       roughness: 0.22,
       metalness: 0.65,
       emissive: '#ffaa00',
       emissiveIntensity: 0.45,
     });
-    const sparkMat = makeMat('#fff4a3', {
+    const sparkMat = this.getParticleMat('gold_sparkle_spark', '#fff4a3', {
       roughness: 0.18,
       emissive: '#ffe066',
       emissiveIntensity: 1.0,
@@ -1006,8 +1014,8 @@ export class BoardScene {
     const sp = getSpace(spaceId);
     const origin = new THREE.Vector3(sp.x, sp.y + 0.9, sp.z);
     const mat = negative
-      ? makeMat('#ff5e57', { roughness: 0.4, emissive: '#c0392b', emissiveIntensity: 0.35 })
-      : makeMat('#ffd700', {
+      ? this.getParticleMat('coin_negative', '#ff5e57', { roughness: 0.4, emissive: '#c0392b', emissiveIntensity: 0.35 })
+      : this.getParticleMat('coin_positive', '#ffd700', {
           roughness: 0.22,
           metalness: 0.65,
           emissive: '#ffaa00',
@@ -1132,7 +1140,7 @@ export class BoardScene {
     const moonKey = new THREE.DirectionalLight('#fff0c8', 1.32);
     moonKey.position.set(16, 28, 18);
     moonKey.castShadow = true;
-    moonKey.shadow.mapSize.set(2048, 2048);
+    moonKey.shadow.mapSize.set(1024, 1024);
     moonKey.shadow.camera.near = 4;
     moonKey.shadow.camera.far = 75;
     moonKey.shadow.camera.left = -18;
@@ -1271,7 +1279,7 @@ export class BoardScene {
       const col = colors[i % colors.length];
       const mesh = new THREE.Mesh(
         this.fireworkSparkGeo,
-        makeMat(col, {
+        this.getParticleMat(`firework_${col}`, col, {
           emissive: col,
           emissiveIntensity: 1.15,
           roughness: 0.15,
@@ -2612,7 +2620,7 @@ export class BoardScene {
       if (hop) {
         hop.elapsed += dt;
         const t = Math.min(1, hop.elapsed / hop.duration);
-        const pos = new THREE.Vector3().lerpVectors(hop.from, hop.to, t);
+        const pos = this.tmpHopPos.lerpVectors(hop.from, hop.to, t);
         const arc = Math.sin(t * Math.PI);
         pos.y += arc * 1.18;
         rig.group.position.copy(pos);
@@ -2948,6 +2956,15 @@ export class BoardScene {
     }
   }
 
+  private getParticleMat(key: string, color: string, opts?: { roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number }): THREE.MeshStandardMaterial {
+    let mat = this.particleMatCache.get(key);
+    if (!mat) {
+      mat = makeMat(color, opts);
+      this.particleMatCache.set(key, mat);
+    }
+    return mat;
+  }
+
   private animateParticles(dt: number): void {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -2973,7 +2990,8 @@ export class BoardScene {
   private spawnConfettiWave(origin: THREE.Vector3, count: number): void {
     const colors = ['#ff6b6b', '#ffd32a', '#58c964', '#56ccf2', '#ff9ff3', '#ffffff'];
     for (let i = 0; i < count; i++) {
-      const mat = makeMat(colors[i % colors.length], { roughness: 0.4 });
+      const color = colors[i % colors.length];
+      const mat = this.getParticleMat(`confetti_${color}`, color, { roughness: 0.4 });
       const mesh = new THREE.Mesh(this.confettiGeo, mat);
       mesh.position.set(
         origin.x + (Math.random() - 0.5) * 2.4,
@@ -3001,46 +3019,49 @@ export class BoardScene {
   }
 
   private updateCamera(dt: number, elapsed: number): void {
-    const desiredPos = new THREE.Vector3();
-    const desiredLook = new THREE.Vector3();
+    const desiredPos = this.tmpDesiredPos;
+    const desiredLook = this.tmpDesiredLook;
 
     if (this.cameraMode === 'overview') {
       desiredPos.set(Math.sin(elapsed * 0.22) * 1.2, 18.6, 21.8);
       desiredLook.set(0, 0.35, 0.5);
     } else if (this.cameraMode === 'follow') {
       const rig = this.villagers[this.cameraTargetSeat];
-      const p = rig ? rig.group.position : new THREE.Vector3();
+      const p = rig ? rig.group.position : this.tmpVecC.set(0, 0, 0);
       desiredPos.set(p.x * 0.85, p.y + 7.6, p.z + 9.4);
       desiredLook.set(p.x, p.y + 0.9, p.z);
     } else if (this.cameraMode === 'claw') {
       const bp = this.clawBooth.group.position;
-      const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(
-        new THREE.Vector3(0, 1, 0),
+      const forward = this.tmpVecA.set(0, 0, 1).applyAxisAngle(
+        this.tmpUp,
         this.clawBooth.group.rotation.y
       );
-      desiredPos.copy(bp).addScaledVector(forward, 5.4).add(new THREE.Vector3(0, 3.1, 0));
-      desiredLook.copy(bp).add(new THREE.Vector3(0, 1.9, 0));
+      desiredPos.copy(bp).addScaledVector(forward, 5.4);
+      desiredPos.y += 3.1;
+      desiredLook.copy(bp);
+      desiredLook.y += 1.9;
     } else if (this.cameraMode === 'shop') {
       const stall =
         (this.activeShopSpaceId !== null ? this.shopStalls.get(this.activeShopSpaceId) : undefined) ??
         this.shopStalls.values().next().value;
       if (stall) {
-        const sp = new THREE.Vector3();
+        const sp = this.tmpVecC;
         stall.group.getWorldPosition(sp);
-        const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(
-          new THREE.Vector3(0, 1, 0),
+        const forward = this.tmpVecA.set(0, 0, 1).applyAxisAngle(
+          this.tmpUp,
           stall.group.rotation.y
         );
-        const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(
-          new THREE.Vector3(0, 1, 0),
+        const right = this.tmpVecB.set(1, 0, 0).applyAxisAngle(
+          this.tmpUp,
           stall.group.rotation.y
         );
         desiredPos
           .copy(sp)
           .addScaledVector(forward, 3.95)
-          .addScaledVector(right, Math.sin(elapsed * 0.65) * 0.08)
-          .add(new THREE.Vector3(0, 2.12, 0));
-        desiredLook.copy(sp).add(new THREE.Vector3(0, 1.12, 0));
+          .addScaledVector(right, Math.sin(elapsed * 0.65) * 0.08);
+        desiredPos.y += 2.12;
+        desiredLook.copy(sp);
+        desiredLook.y += 1.12;
       } else {
         desiredPos.set(0, 18.6, 21.8);
         desiredLook.set(0, 0.35, 0.5);
