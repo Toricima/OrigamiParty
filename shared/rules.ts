@@ -176,22 +176,47 @@ export function calculateComedyAwards(players: readonly PlayerState[]): ComedyAw
   const valid = candidates.filter((c) => c.winnerSeats.length > 0);
   if (valid.length >= 2) return valid.slice(0, 2);
 
-  return [
+  const usedSeats = new Set(valid.flatMap((c) => c.winnerSeats));
+  const eligiblePlayers = players.filter((p) => !usedSeats.has(p.seatIndex));
+
+  const fallbackPool = eligiblePlayers.filter((p) =>
+    p.stats.redSpaces > 0 ||
+    p.stats.minigamesWon > 0 ||
+    p.stats.itemsUsed > 0 ||
+    p.stats.decreesTriggered > 0 ||
+    p.stats.spacesWalked > 0
+  );
+  const pool = fallbackPool.length > 0 ? fallbackPool : eligiblePlayers;
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+
+  const result = [...valid];
+  const fallbackAwards: ComedyAward[] = [
     {
       id: 'cardio_champ',
       title: 'Cardio Permit Champ',
       description: 'Most enthusiastic footsteps on Bureaucrat Bay!',
-      winnerSeats: [players[0].seatIndex],
+      winnerSeats: [],
       bonusPoints: 1,
     },
     {
       id: 'participation_stamp',
       title: 'Golden Participation Stamp',
       description: 'Mayor Barnaby liked their vibes!',
-      winnerSeats: [players[players.length - 1].seatIndex],
+      winnerSeats: [],
       bonusPoints: 1,
     },
   ];
+
+  for (const award of fallbackAwards) {
+    if (result.length >= 2) break;
+    if (shuffled.length > 0) {
+      const winner = shuffled.shift()!;
+      award.winnerSeats = [winner.seatIndex];
+      result.push(award);
+    }
+  }
+
+  return result.slice(0, 2);
 }
 
 /**

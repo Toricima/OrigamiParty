@@ -1569,7 +1569,6 @@ export function createBerryBasketBrawl(ctx: MiniGameContext): MiniGameInstance {
       const materials = new Set<THREE.Material>();
 
       scene.traverse((obj) => {
-        if (obj.userData.externalModel) return;
         if (obj instanceof THREE.LineSegments) {
           if (obj.geometry && obj.geometry instanceof THREE.BufferGeometry) {
             geometries.add(obj.geometry);
