@@ -28,6 +28,7 @@ import {
   rollClawPlushie,
   selectMiniGameForCategory,
 } from '@shared/rules';
+import { getClawCost, getUsableItems } from '@shared/validation';
 import type {
   BoardItemId,
   GamePhase,
@@ -710,6 +711,8 @@ export class GameController {
       if (this.matchRunId !== runId) return;
       this.turn = t;
       for (const p of this.players) p.roundAlignment = 'neutral';
+      this.flashSaleActive = false;
+      this.boardScene.setClawBoothSpace(this.clawSpaceId, false);
       this.renderPlayerHud();
 
       if (t % 5 === 0 || (this.maxTurns >= 5 && t === this.maxTurns)) {
@@ -791,9 +794,7 @@ export class GameController {
       if (this.matchRunId !== runId) return seats;
       const roll = await this.rollSingleOrderDie(seat, isTieBreaker);
       rolls.push({ seatIndex: seat, roll });
-      if (!isTieBreaker) {
-        displayRolls.set(seat, roll);
-      }
+      displayRolls.set(seat, roll);
     }
 
     const { orderedSeats, tiedGroups } = resolveTurnOrderRolls(rolls);
@@ -822,8 +823,8 @@ export class GameController {
   private async runTurnOrderRollOff(runId: number): Promise<void> {
     this.phase = 'turn_order';
     this.turnTextEl.textContent = 'TURN ORDER ROLL';
-    const initialRolls = new Map<number, number>();
-    const finalOrder = await this.resolveOrderRecursive([0, 1, 2, 3], runId, false, initialRolls);
+    const finalRolls = new Map<number, number>();
+    const finalOrder = await this.resolveOrderRecursive([0, 1, 2, 3], runId, false, finalRolls);
     if (this.matchRunId !== runId) return;
 
     this.turnOrder = finalOrder;
@@ -846,7 +847,7 @@ export class GameController {
         ${finalOrder
           .map((seat, rank) => {
             const pl = this.players[seat];
-            const rolled = initialRolls.get(seat) ?? '-';
+            const rolled = finalRolls.get(seat) ?? '-';
             return `
               <div class="result-row ${rank === 0 ? 'winner' : ''}">
                 <span><strong>${ordinals[rank]}</strong> &nbsp; ${pl.emoji} ${pl.name}</span>
@@ -896,14 +897,15 @@ export class GameController {
     } else {
       let readyToRoll = false;
       while (!readyToRoll) {
+        const usableItems = getUsableItems(p.items, diceCount);
         const opts: PendingChoice['options'] = [
           { id: 'roll', label: '🎲 Roll Dice!', sub: diceCount === 2 ? 'Double-Stamp Active!' : 'Move 1–6 spaces' },
         ];
-        if (p.items.length > 0 && diceCount === 1) {
+        if (usableItems.length > 0) {
           opts.push({
             id: 'items',
-            label: `🎒 Use Item (${p.items.length})`,
-            sub: p.items.map((id) => BOARD_ITEMS[id].emoji).join(' '),
+            label: `🎒 Use Item (${usableItems.length})`,
+            sub: usableItems.map((id) => BOARD_ITEMS[id].emoji).join(' '),
           });
         }
         const pick = await this.promptChoice(
@@ -918,11 +920,14 @@ export class GameController {
             seatIndex,
             'Choose a Bureaucratic Item',
             'Press B to go back',
-            p.items.map((id, i) => ({
-              id: `${i}:${id}`,
-              label: `${BOARD_ITEMS[id].emoji} ${BOARD_ITEMS[id].name}`,
-              sub: BOARD_ITEMS[id].shortDesc,
-            })),
+            usableItems.map((id) => {
+              const originalIdx = p.items.indexOf(id);
+              return {
+                id: `${originalIdx}:${id}`,
+                label: `${BOARD_ITEMS[id].emoji} ${BOARD_ITEMS[id].name}`,
+                sub: BOARD_ITEMS[id].shortDesc,
+              };
+            }),
             true
           );
           if (itemPick) {
@@ -1325,7 +1330,7 @@ export class GameController {
 
   private async handlePassingClawBooth(p: PlayerState): Promise<void> {
     this.phase = 'passing_claw';
-    const cost = this.flashSaleActive ? 10 : CLAW_BOOTH_COST;
+    const cost = getClawCost(this.flashSaleActive, CLAW_BOOTH_COST, 10);
     this.boardScene.setCameraMode('claw', p.seatIndex);
 
     if (p.coins < cost) {
@@ -1358,7 +1363,6 @@ export class GameController {
     }
 
     p.coins -= cost;
-    this.flashSaleActive = false;
     const plushie = rollClawPlushie(p.activeClawMagnet);
     p.activeClawMagnet = false;
     p.plushies.push(plushie);
@@ -1438,7 +1442,9 @@ export class GameController {
       this.renderPlayerHud();
       this.audio.playCoin();
       this.boardScene.spawnCoinBurst(p.spaceId, 8, false);
-      const quip = MAYOR_BLUE_QUIPS[Math.floor(Math.random() * MAYOR_BLUE_QUIPS.length)];
+      const quip = space.type === 'start'
+        ? `Town Pier welcome bonus! +${gain} coins!`
+        : MAYOR_BLUE_QUIPS[Math.floor(Math.random() * MAYOR_BLUE_QUIPS.length)];
       await this.showMayor(`${p.name}: ${quip}`, 1450);
     } else if (space.type === 'red') {
       const loss = Math.min(p.coins, 3);

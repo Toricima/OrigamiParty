@@ -11,6 +11,7 @@ import type {
   SeatSummary,
   ServerToClientMessage,
 } from '../shared/protocol';
+import { isValidRoomStatePayload } from '../shared/validation';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -203,6 +204,9 @@ wss.on('connection', (ws) => {
 
     switch (msg.type) {
       case 'tv_register': {
+        if (tvSocket && tvSocket !== ws && tvSocket.readyState === WebSocket.OPEN) {
+          tvSocket.close(1000, 'Replaced by new TV connection');
+        }
         tvSocket = ws;
         allPhones.delete(ws);
         sendJson(tvSocket, buildRoomInfo());
@@ -217,6 +221,9 @@ wss.on('connection', (ws) => {
       }
 
       case 'tv_room_state': {
+        if (!isValidRoomStatePayload(msg)) {
+          return;
+        }
         roomState = {
           seats: msg.seats,
           phase: msg.phase,

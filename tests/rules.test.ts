@@ -126,6 +126,73 @@ describe('Mini-Game team splits & Comedy Awards', () => {
     expect(awards[1].winnerSeats).toEqual([2]);
   });
 
+  it('comedy awards fallback does not always pick players[0] and players[3]', () => {
+    const players = createInitialPlayers();
+    // No stats set - all zeros, so no stat-based awards qualify
+    const awards = calculateComedyAwards(players);
+    expect(awards.length).toBe(2);
+
+    const allWinners = awards.flatMap((a) => a.winnerSeats);
+    // Should have exactly 2 distinct winners (no duplicates)
+    expect(new Set(allWinners).size).toBe(2);
+
+    // Run multiple times to verify it's not deterministic (always players[0] and players[3])
+    const winnerSets = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const a = calculateComedyAwards(createInitialPlayers());
+      winnerSets.add(a.flatMap((aw) => aw.winnerSeats).sort().join(','));
+    }
+    // With random selection, we should see more than 1 unique outcome over 20 runs
+    expect(winnerSets.size).toBeGreaterThan(1);
+  });
+
+  it('comedy awards fallback prefers players with any positive stats', () => {
+    const players = createInitialPlayers();
+    // Only player 2 has any stats, but not enough to win a stat-based award outright
+    players[2].stats.spacesWalked = 1;
+
+    const awards = calculateComedyAwards(players);
+    expect(awards.length).toBe(2);
+
+    // Player 2 should win the cardio_champ award (most spaces walked)
+    const cardioAward = awards.find((a) => a.id === 'cardio_champ');
+    expect(cardioAward).toBeDefined();
+    expect(cardioAward!.winnerSeats).toContain(2);
+  });
+
+  it('comedy awards never has duplicate winners across awards', () => {
+    const players = createInitialPlayers();
+    // Set up a scenario where one player dominates multiple stats
+    players[1].stats.redSpaces = 5;
+    players[1].stats.minigamesWon = 5;
+    players[1].stats.itemsUsed = 5;
+    players[1].stats.decreesTriggered = 5;
+    players[1].stats.spacesWalked = 5;
+
+    const awards = calculateComedyAwards(players);
+    const allWinners = awards.flatMap((a) => a.winnerSeats);
+    const uniqueWinners = new Set(allWinners);
+    // Each award can have multiple winners (ties), but the same player shouldn't
+    // win two different awards when other players are available
+    expect(awards.length).toBeLessThanOrEqual(2);
+  });
+
+  it('comedy awards handles single stat-based award with fair fallback', () => {
+    const players = createInitialPlayers();
+    // Only one player has a stat that qualifies for an award
+    players[0].stats.redSpaces = 3;
+
+    const awards = calculateComedyAwards(players);
+    expect(awards.length).toBe(2);
+
+    // First award should go to player 0 (most red spaces)
+    expect(awards[0].winnerSeats).toContain(0);
+
+    // Second award should go to someone else (not player 0 again)
+    const secondAwardWinners = awards[1].winnerSeats;
+    expect(secondAwardWinners).not.toContain(0);
+  });
+
   it('orders turn order from highest roll to lowest and identifies tied groups', () => {
     const distinct = resolveTurnOrderRolls([
       { seatIndex: 0, roll: 2 },

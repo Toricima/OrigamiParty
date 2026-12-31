@@ -1368,8 +1368,7 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
     },
 
     dispose(): void {
-      const rigRoots = new Set<THREE.Object3D>(actors.map((a) => a.rig.group));
-      disposeObjectTree(scene, rigRoots);
+      disposeObjectTree(scene);
       sharedPadGeo.dispose();
       warningRingGeo.dispose();
       playerRingGeo.dispose();

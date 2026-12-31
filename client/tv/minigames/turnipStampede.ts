@@ -1169,11 +1169,13 @@ export function createTurnipStampede(ctx: MiniGameContext): MiniGameInstance {
     },
 
     dispose(): void {
-      const externalRoots = new Set<THREE.Object3D>([
-        ...actors.map((a) => a.rig.group),
-        ...turnips.map((t) => t.mesh),
-      ]);
-      disposeObjectTree(scene, externalRoots);
+      disposeObjectTree(scene);
+      for (const pool of Object.values(turnipPool)) {
+        for (const mesh of pool) {
+          disposeObjectTree(mesh);
+        }
+        pool.length = 0;
+      }
       playerRingGeo.dispose();
       shadowGeo.dispose();
       auraRingGeo.dispose();

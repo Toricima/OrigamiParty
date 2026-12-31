@@ -984,7 +984,20 @@ export class BoardScene {
 
   public hideForkArrows(): void {
     while (this.forkArrowsGroup.children.length > 0) {
-      this.forkArrowsGroup.remove(this.forkArrowsGroup.children[0]);
+      const child = this.forkArrowsGroup.children[0];
+      this.forkArrowsGroup.remove(child);
+      child.traverse((obj) => {
+        if (obj instanceof THREE.LineSegments) {
+          obj.geometry.dispose();
+        } else if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) {
+            for (const m of obj.material) m.dispose();
+          } else if (obj.material) {
+            obj.material.dispose();
+          }
+        }
+      });
     }
     this.forkArrowMeshes = [];
   }
