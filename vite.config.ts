@@ -28,6 +28,17 @@ export default defineConfig({
         tv: resolve(__dirname, 'client/index.html'),
         controller: resolve(__dirname, 'client/controller/index.html'),
       },
+      output: {
+        manualChunks: {
+          'three-vendor': ['three'],
+          'three-postprocessing': [
+            'three/examples/jsm/postprocessing/EffectComposer.js',
+            'three/examples/jsm/postprocessing/RenderPass.js',
+            'three/examples/jsm/postprocessing/UnrealBloomPass.js',
+            'three/examples/jsm/postprocessing/OutputPass.js',
+          ],
+        },
+      },
     },
   },
 });
