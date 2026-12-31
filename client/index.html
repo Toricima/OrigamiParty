@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plushie Permits! — New Year's Eve Bash 2027</title>
+    <link rel="stylesheet" href="./tv/tv.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Top Utility Bar (Audio + Connection Status) -->
+      <div id="top-utils">
+        <button id="btn-mute" class="util-pill" title="Toggle Sound">🔊 Sound On</button>
+        <div id="conn-pill" class="util-pill">📡 Connecting...</div>
+      </div>
+
+      <!-- 4-Corner Living-Room TV HUD (visible during match) -->
+      <div id="match-hud" class="hidden">
+        <div id="turn-ribbon">
+          <span id="turn-text">TURN 1 / 10</span>
+          <span id="event-pill" class="hidden">✨ FLASH SALE: 10c CLAW!</span>
+        </div>
+
+        <div id="player-card-0" class="player-card corner-tl"></div>
+        <div id="player-card-1" class="player-card corner-tr"></div>
+        <div id="player-card-2" class="player-card corner-bl"></div>
+        <div id="player-card-3" class="player-card corner-br"></div>
+      </div>
+
+      <!-- Mini-Game Live HUD -->
+      <div id="mg-hud" class="hidden">
+        <div class="mg-top-bar">
+          <div id="mg-title-pill" class="mg-pill">LILYPAD PLUNGE</div>
+          <div id="mg-timer-pill" class="mg-timer">28</div>
+          <div id="mg-cat-pill" class="mg-pill">FFA</div>
+        </div>
+        <div id="mg-banner" class="mg-banner hidden"></div>
+        <div class="mg-scores">
+          <div id="mg-score-0" class="mg-score-chip"></div>
+          <div id="mg-score-1" class="mg-score-chip"></div>
+          <div id="mg-score-2" class="mg-score-chip"></div>
+          <div id="mg-score-3" class="mg-score-chip"></div>
+        </div>
+      </div>
+
+      <!-- Mayor Barnaby Comic Speech Bubble -->
+      <div id="mayor-bubble" class="hidden">
+        <div class="mayor-avatar">🦝</div>
+        <div class="mayor-content">
+          <div id="mayor-speaker" class="mayor-speaker">MAYOR BARNABY</div>
+          <div id="mayor-text" class="mayor-text">Welcome to Bureaucrat Bay!</div>
+        </div>
+      </div>
+
+      <!-- Rubber Stamp THWACK! Overlay -->
+      <div id="stamp-overlay" class="hidden">
+        <div id="stamp-badge">AUDITED!</div>
+      </div>
+
+      <!-- Action Prompt / Interactive Choice Drawer -->
+      <div id="action-modal" class="hidden">
+        <div id="action-card" class="cozy-panel"></div>
+      </div>
+
+      <!-- Lobby Overlay -->
+      <div id="lobby-overlay">
+        <div class="lobby-container">
+          <div class="lobby-header">
+            <div class="title-badge">🎆 NEW YEAR'S EVE BASH • BUREAUCRAT BAY 2027 🥂</div>
+            <h1 class="game-title">PLUSHIE PERMITS!</h1>
+            <p class="game-subtitle">
+              Ring in 2027! Collect Rare Plushies • Survive Mayor Barnaby’s Midnight Audits • Play Mini-Games
+            </p>
+          </div>
+
+          <div class="lobby-grid">
+            <!-- Left: 4 Villager Seats -->
+            <div class="lobby-seats-panel cozy-panel">
+              <div class="panel-heading">
+                <span>👥 PLAYERS (4 SEATS — AI FILLS EMPTY SEATS)</span>
+                <span class="hint-small">Click seat to toggle Keyboard/AI • Gamepads press A</span>
+              </div>
+              <div id="lobby-seats" class="seats-grid"></div>
+
+              <div class="lobby-settings">
+                <div class="turn-picker">
+                  <span class="setting-label">Match Length:</span>
+                  <button class="turn-btn" data-turns="5">5 Turns (Quick)</button>
+                  <button class="turn-btn active" data-turns="10">10 Turns</button>
+                  <button class="turn-btn" data-turns="15">15 Turns</button>
+                </div>
+
+                <div class="lobby-actions">
+                  <button id="btn-start-match" class="btn-primary-big">
+                    🎲 START MATCH! <span class="key-badge">SPACE / A</span>
+                  </button>
+                  <button id="btn-practice-mg" class="btn-secondary">
+                    🎮 Quick Mini-Game Test
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Phone QR Join Card -->
+            <div class="lobby-qr-panel cozy-panel">
+              <div class="panel-heading">📱 JOIN WITH PHONE</div>
+              <div class="qr-frame">
+                <img id="qr-img" alt="Scan to join with phone" />
+                <div id="qr-loading">Generating QR...</div>
+              </div>
+              <div id="join-url-text" class="join-url">Loading Wi-Fi URL...</div>
+              <div class="room-code-row">
+                ROOM CODE: <span id="room-code-text">----</span>
+              </div>
+              <div class="controls-legend">
+                <div><strong>📱 Phone:</strong> Scan QR → Pick Villager → Hold Landscape</div>
+                <div><strong>🎮 Controller:</strong> Plug in USB/BT → Press A to join</div>
+                <div><strong>⌨️ Keyboard:</strong> WASD/Arrows • Space (A) • Shift (B)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini-Game Practice Picker Modal -->
+      <div id="practice-modal" class="hidden">
+        <div class="cozy-panel practice-card">
+          <h2>🎮 Jump Into Any Mini-Game</h2>
+          <p class="practice-sub">Test controls &amp; 3D arenas anytime before starting a board match!</p>
+          <div class="practice-grid">
+            <button class="practice-btn" data-mg="lilypad_plunge">
+              <span class="mg-tag ffa">FFA</span>
+              <strong>Lilypad Plunge</strong>
+              <small>Dodge giant splashing Koi on tilting lilypads</small>
+            </button>
+            <button class="practice-btn" data-mg="turnip_stampede">
+              <span class="mg-tag ffa">FFA</span>
+              <strong>Turnip Stampede</strong>
+              <small>Grab Golden Turnips, dash-bonk rivals!</small>
+            </button>
+            <button class="practice-btn" data-mg="berry_basket_brawl">
+              <span class="mg-tag v2">2 vs 2</span>
+              <strong>Berry Basket Brawl</strong>
+              <small>Two duos race to fill their berry wagons</small>
+            </button>
+            <button class="practice-btn" data-mg="turnip_turret_trouble">
+              <span class="mg-tag v13">1 vs 3</span>
+              <strong>Turnip Turret Trouble</strong>
+              <small>1 Cannon Operator vs 3 dodging villagers!</small>
+            </button>
+          </div>
+          <button id="btn-close-practice" class="btn-secondary">← Back to Lobby</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./tv/main.ts"></script>
+  </body>
+</html>

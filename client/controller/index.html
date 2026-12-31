@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#fff8e7" />
+    <title>Plushie Permits! — Controller</title>
+    <link rel="stylesheet" href="./phone.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- SEAT SELECTION SCREEN -->
+      <section id="screen-select" class="screen screen-select" aria-label="Choose Your Villager">
+        <header class="status-bar">
+          <div class="status-left">
+            <span id="conn-dot" class="conn-dot connecting" aria-hidden="true"></span>
+            <span id="conn-text" class="conn-text">Connecting...</span>
+          </div>
+          <div class="status-right">
+            <span id="room-code-pill" class="pill pill-room">ROOM ----</span>
+          </div>
+        </header>
+
+        <div class="select-content">
+          <div class="select-header">
+            <h1 class="brand-title">Plushie Permits!</h1>
+            <p class="brand-subtitle">Tap a villager to grab your controller</p>
+          </div>
+
+          <div class="nickname-row">
+            <label for="nickname-input" class="nickname-label">Your Name</label>
+            <input
+              id="nickname-input"
+              class="nickname-input"
+              type="text"
+              maxlength="14"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="Optional nickname..."
+            />
+          </div>
+
+          <div id="select-message" class="select-message" role="alert" hidden></div>
+
+          <div id="seat-grid" class="seat-grid">
+            <button
+              type="button"
+              class="seat-card"
+              data-seat="0"
+              style="--seat-color: #58c964; --seat-accent: #ffe066"
+            >
+              <span class="seat-emoji" aria-hidden="true">🐸</span>
+              <span class="seat-info">
+                <span class="seat-name">Pip</span>
+                <span class="seat-role">Junior Permit Clerk</span>
+              </span>
+              <span class="seat-badge" data-seat-badge="0">Tap to Join</span>
+            </button>
+
+            <button
+              type="button"
+              class="seat-card"
+              data-seat="1"
+              style="--seat-color: #f2994a; --seat-accent: #8d5524"
+            >
+              <span class="seat-emoji" aria-hidden="true">🐱</span>
+              <span class="seat-info">
+                <span class="seat-name">Mittens</span>
+                <span class="seat-role">Grumpy Taxpayer</span>
+              </span>
+              <span class="seat-badge" data-seat-badge="1">Tap to Join</span>
+            </button>
+
+            <button
+              type="button"
+              class="seat-card"
+              data-seat="2"
+              style="--seat-color: #56ccf2; --seat-accent: #f2c94c"
+            >
+              <span class="seat-emoji" aria-hidden="true">🦆</span>
+              <span class="seat-info">
+                <span class="seat-name">Waddles</span>
+                <span class="seat-role">Chaotic Hoarder</span>
+              </span>
+              <span class="seat-badge" data-seat-badge="2">Tap to Join</span>
+            </button>
+
+            <button
+              type="button"
+              class="seat-card"
+              data-seat="3"
+              style="--seat-color: #b07d56; --seat-accent: #d9534f"
+            >
+              <span class="seat-emoji" aria-hidden="true">🐻</span>
+              <span class="seat-info">
+                <span class="seat-name">Bruno</span>
+                <span class="seat-role">Sleepy Villager</span>
+              </span>
+              <span class="seat-badge" data-seat-badge="3">Tap to Join</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PURE LANDSCAPE VIRTUAL GAMEPAD SCREEN -->
+      <section
+        id="screen-gamepad"
+        class="screen screen-gamepad"
+        aria-label="Virtual Gamepad"
+        hidden
+      >
+        <header id="gamepad-hud" class="gamepad-hud">
+          <div class="hud-villager">
+            <span id="hud-conn-dot" class="conn-dot connected" aria-hidden="true"></span>
+            <span id="hud-emoji" class="hud-emoji" aria-hidden="true">🐸</span>
+            <span id="hud-name" class="hud-name">Pip</span>
+          </div>
+
+          <div class="hud-actions">
+            <button id="btn-flip" type="button" class="btn-utility" title="Flip landscape side">
+              🔄 Flip
+            </button>
+            <button id="btn-leave" type="button" class="btn-leave">Switch Seat</button>
+          </div>
+        </header>
+
+        <main id="gamepad-deck" class="gamepad-deck">
+          <!-- LEFT HALF: TACTILE 8-WAY D-PAD -->
+          <div id="dpad-zone" class="pad-half dpad-zone">
+            <div id="dpad" class="dpad" role="group" aria-label="Directional Pad">
+              <div class="dpad-ring" aria-hidden="true"></div>
+              <div class="dpad-cross" aria-hidden="true">
+                <div class="dpad-arm dpad-up" data-dir="up">
+                  <span class="dpad-arrow"></span>
+                </div>
+                <div class="dpad-arm dpad-right" data-dir="right">
+                  <span class="dpad-arrow"></span>
+                </div>
+                <div class="dpad-arm dpad-down" data-dir="down">
+                  <span class="dpad-arrow"></span>
+                </div>
+                <div class="dpad-arm dpad-left" data-dir="left">
+                  <span class="dpad-arrow"></span>
+                </div>
+                <div class="dpad-center">
+                  <div id="dpad-nub" class="dpad-nub"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT HALF: 4 CHUNKY DIAMOND FACE BUTTONS -->
+          <div id="buttons-zone" class="pad-half buttons-zone">
+            <div class="diamond-cluster" role="group" aria-label="Action Buttons">
+              <button
+                type="button"
+                class="face-btn btn-y"
+                data-btn="y"
+                aria-label="Y Button"
+              >
+                <span class="btn-letter">Y</span>
+              </button>
+
+              <button
+                type="button"
+                class="face-btn btn-x"
+                data-btn="x"
+                aria-label="X Button"
+              >
+                <span class="btn-letter">X</span>
+              </button>
+
+              <button
+                type="button"
+                class="face-btn btn-b"
+                data-btn="b"
+                aria-label="B Button"
+              >
+                <span class="btn-letter">B</span>
+              </button>
+
+              <button
+                type="button"
+                class="face-btn btn-a"
+                data-btn="a"
+                aria-label="A Button"
+              >
+                <span class="btn-letter">A</span>
+              </button>
+            </div>
+          </div>
+        </main>
+      </section>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
