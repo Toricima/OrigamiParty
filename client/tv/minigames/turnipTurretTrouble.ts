@@ -282,7 +282,7 @@ function buildTownHallPlaza(scene: THREE.Scene): void {
     roughness: 0.3,
   });
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const a = (i / 6) * Math.PI * 2;
     const lx = Math.cos(a) * (HEDGE_RADIUS + 0.85);
     const lz = Math.sin(a) * (HEDGE_RADIUS + 0.85);
     const lamp = new THREE.Group();
@@ -387,9 +387,9 @@ function buildTurnipCannon(): CannonRig {
   spreadRing.userData.__origamiStyled = true;
   barrelRecoilGroup.add(spreadRing);
 
-  // Breech knob at back
-  const breech = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), brassMat);
-  breech.position.z = -0.58;
+  // Breech knob at back (compact so it never clips the gunner during recoil)
+  const breech = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), brassMat);
+  breech.position.z = -0.48;
   barrelRecoilGroup.add(breech);
 
   // Ground aiming telegraph stripe (readable on TV for both operator and runners — no wireframe!)
@@ -410,18 +410,18 @@ function buildTurnipCannon(): CannonRig {
 
   // Raised wooden gunner's deck behind the breech so the operator stands cleanly without clipping!
   const gunnerDeck = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.36, 0.95), darkWoodMat);
-  gunnerDeck.position.set(0, 0.42, -1.32);
+  gunnerDeck.position.set(0, 0.42, -1.52);
   gunnerDeck.castShadow = true;
   gunnerDeck.receiveShadow = true;
   yawGroup.add(gunnerDeck);
 
   // Tiny brass back railing behind the gunner
   const railBar = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.08, 0.08), brassMat);
-  railBar.position.set(0, 1.02, -1.72);
+  railBar.position.set(0, 1.02, -1.92);
   yawGroup.add(railBar);
   for (const sx of [-0.58, 0.58]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.46, 6), brassMat);
-    post.position.set(sx, 0.8, -1.72);
+    post.position.set(sx, 0.8, -1.92);
     yawGroup.add(post);
   }
 
@@ -429,7 +429,7 @@ function buildTurnipCannon(): CannonRig {
 
   // Operator perch cleanly on the raised rear gunner deck (zero overlap with barrel or recoil!)
   const seatAnchor = new THREE.Group();
-  seatAnchor.position.set(0, 0.62, -1.32);
+  seatAnchor.position.set(0, 0.62, -1.52);
   yawGroup.add(seatAnchor);
 
   return {
@@ -448,8 +448,8 @@ export function createTurnipTurretTrouble(ctx: MiniGameContext): MiniGameInstanc
   scene.fog = new THREE.Fog('#22356b', 30, 62);
 
   const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 120);
-  const baseCamPos = new THREE.Vector3(0, 15.8, 13.0);
-  const camLookAt = new THREE.Vector3(0, 0.35, 0.4);
+  const baseCamPos = new THREE.Vector3(0, 16.4, 14.0);
+  const camLookAt = new THREE.Vector3(0, 0.35, -0.35);
   camera.position.copy(baseCamPos);
   camera.lookAt(camLookAt);
 
@@ -961,7 +961,7 @@ export function createTurnipTurretTrouble(ctx: MiniGameContext): MiniGameInstanc
 
       barrelRecoil = Math.max(0, barrelRecoil - dt * 3.4);
       cannon.yawGroup.rotation.y = turretAngle;
-      cannon.barrelRecoilGroup.position.z = 0.2 - barrelRecoil * 0.42;
+      cannon.barrelRecoilGroup.position.z = 0.2 - barrelRecoil * 0.28;
       const spreadReady = spreadCooldown <= 0;
       cannon.spreadRing.visible = spreadReady;
       if (spreadReady) {
@@ -1170,10 +1170,10 @@ export function createTurnipTurretTrouble(ctx: MiniGameContext): MiniGameInstanc
                   r.shieldMesh.visible = false;
                   r.ringMesh.visible = false;
                   r.root.visible = true;
-                  // Place knocked-out villager comically on the outer sidelines
+                  // Place knocked-out villager comically on the outer grass sidelines (clear of hedge radius)
                   const outAngle = Math.atan2(r.z, r.x);
-                  r.x = Math.cos(outAngle) * (HEDGE_RADIUS + 1.15);
-                  r.z = Math.sin(outAngle) * (HEDGE_RADIUS + 1.15);
+                  r.x = Math.cos(outAngle) * (HEDGE_RADIUS + 2.05);
+                  r.z = Math.sin(outAngle) * (HEDGE_RADIUS + 2.05);
                   r.root.position.set(r.x, 0, r.z);
                   r.root.scale.set(0.88, 0.88, 0.88);
                   setBanner(`💥 ${r.player.name} BONKED OUT!`, 1.7);

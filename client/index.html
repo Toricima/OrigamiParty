@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Plushie Permits! — New Year's Eve Bash 2027</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='52' font-size='52'>🧸</text></svg>" />
     <link rel="stylesheet" href="./tv/tv.css" />
   </head>
   <body>
@@ -63,6 +64,9 @@
       <div id="action-modal" class="hidden">
         <div id="action-card" class="cozy-panel"></div>
       </div>
+
+      <!-- Minimal bottom hint while aiming 3D fork arrows -->
+      <div id="fork-hint" class="hidden"></div>
 
       <!-- Lobby Overlay -->
       <div id="lobby-overlay">
@@ -140,15 +144,30 @@
               <strong>Turnip Stampede</strong>
               <small>Grab Golden Turnips, dash-bonk rivals!</small>
             </button>
+            <button class="practice-btn" data-mg="bumper_ice">
+              <span class="mg-tag ffa">FFA</span>
+              <strong>Origami Bumper Rink</strong>
+              <small>Slide &amp; bump rivals off the shrinking ice rink!</small>
+            </button>
             <button class="practice-btn" data-mg="berry_basket_brawl">
               <span class="mg-tag v2">2 vs 2</span>
               <strong>Berry Basket Brawl</strong>
               <small>Two duos race to fill their berry wagons</small>
             </button>
+            <button class="practice-btn" data-mg="lantern_relay">
+              <span class="mg-tag v2">2 vs 2</span>
+              <strong>Paper Lantern Relay</strong>
+              <small>Light &amp; steal 7 glowing lanterns for your team!</small>
+            </button>
             <button class="practice-btn" data-mg="turnip_turret_trouble">
               <span class="mg-tag v13">1 vs 3</span>
               <strong>Turnip Turret Trouble</strong>
               <small>1 Cannon Operator vs 3 dodging villagers!</small>
+            </button>
+            <button class="practice-btn" data-mg="spotlight_stampede">
+              <span class="mg-tag v13">1 vs 3</span>
+              <strong>Mayor’s Spotlight Audit</strong>
+              <small>Sweep the giant rubber stamp vs 3 runners!</small>
             </button>
           </div>
           <button id="btn-close-practice" class="btn-secondary">← Back to Lobby</button>

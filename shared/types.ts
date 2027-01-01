@@ -48,8 +48,11 @@ export type MiniGameCategory = 'ffa' | '2v2' | '1v3';
 export type MiniGameId =
   | 'lilypad_plunge'
   | 'turnip_stampede'
+  | 'bumper_ice'
   | 'berry_basket_brawl'
-  | 'turnip_turret_trouble';
+  | 'lantern_relay'
+  | 'turnip_turret_trouble'
+  | 'spotlight_stampede';
 
 export type TeamAlignment = 'blue' | 'red' | 'neutral';
 

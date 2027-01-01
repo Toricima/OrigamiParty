@@ -6,6 +6,10 @@ import {
   type SeatSummary,
   type ServerToClientMessage,
 } from '@shared/protocol';
+import { PhoneKeepAwake } from './keepAwake';
+import { ControllerButtonSfx } from './buttonSfx';
+
+const buttonSfx = new ControllerButtonSfx();
 
 const screenSelect = document.getElementById('screen-select') as HTMLElement;
 const screenGamepad = document.getElementById('screen-gamepad') as HTMLElement;
@@ -18,6 +22,7 @@ const selectMessage = document.getElementById('select-message') as HTMLElement;
 const hudEmoji = document.getElementById('hud-emoji') as HTMLElement;
 const hudName = document.getElementById('hud-name') as HTMLElement;
 const gamepadHud = document.getElementById('gamepad-hud') as HTMLElement;
+const btnAwake = document.getElementById('btn-awake') as HTMLButtonElement;
 const btnFlip = document.getElementById('btn-flip') as HTMLButtonElement;
 const btnLeave = document.getElementById('btn-leave') as HTMLButtonElement;
 const dpadEl = document.getElementById('dpad') as HTMLElement;
@@ -193,7 +198,10 @@ function computeDpadFromPointer(clientX: number, clientY: number): void {
   }
 
   if (dx !== inputState.dx || dy !== inputState.dy) {
-    if (dx !== 0 || dy !== 0) vibrate(8);
+    if (dx !== 0 || dy !== 0) {
+      vibrate(8);
+      buttonSfx.playClick('dpad');
+    }
     inputState.dx = dx;
     inputState.dy = dy;
     updateDpadVisuals();
@@ -282,24 +290,56 @@ for (const btn of faceButtons) {
     }
     activeButtonPointers.set(e.pointerId, key);
     vibrate(12);
+    buttonSfx.playClick(key);
     syncButtonsFromPointers();
   });
 
   const releaseBtn = (e: PointerEvent) => {
     if (!activeButtonPointers.has(e.pointerId)) return;
     activeButtonPointers.delete(e.pointerId);
+    buttonSfx.playClick('release');
     syncButtonsFromPointers();
   };
   btn.addEventListener('pointerup', releaseBtn);
   btn.addEventListener('pointercancel', releaseBtn);
 }
 
+function updateAwakeUi(active: boolean): void {
+  const on = keepAwake.isWanted();
+  btnAwake.classList.toggle('is-on', on);
+  btnAwake.textContent = on ? (active ? '☀️ Awake' : '☀️ Awake') : '🌙 Sleep OK';
+  btnAwake.setAttribute('aria-pressed', String(on));
+}
+
+const keepAwake = new PhoneKeepAwake((active) => {
+  updateAwakeUi(active);
+});
+
+window.addEventListener(
+  'pointerdown',
+  () => {
+    buttonSfx.unlock();
+    keepAwake.rearmFromGesture();
+  },
+  { passive: true }
+);
+
+btnAwake.addEventListener('click', () => {
+  vibrate(10);
+  buttonSfx.playClick('ui');
+  void keepAwake.toggle().then(() => {
+    updateAwakeUi(keepAwake.isActive());
+  });
+});
+
 for (const card of seatCards) {
   card.addEventListener('click', () => {
+    keepAwake.rearmFromGesture();
     const seatIndex = Number(card.dataset.seat);
     desiredSeat = seatIndex;
     showMessage(null);
     vibrate(15);
+    buttonSfx.playClick('a');
     sendMsg({
       type: 'phone_claim_seat',
       seatIndex,
@@ -312,9 +352,11 @@ btnFlip.addEventListener('click', () => {
   flippedLandscape = !flippedLandscape;
   screenGamepad.classList.toggle('flipped', flippedLandscape);
   vibrate(10);
+  buttonSfx.playClick('ui');
 });
 
 btnLeave.addEventListener('click', () => {
+  buttonSfx.playClick('b');
   resetAllInputs();
   desiredSeat = null;
   mySeat = null;
@@ -326,6 +368,13 @@ window.addEventListener('blur', resetAllInputs);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) resetAllInputs();
 });
+
+// Periodic WebSocket keep-alive heartbeat so idle mobile Wi-Fi radios don't drop the controller
+window.setInterval(() => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    sendMsg({ type: 'phone_hello', nickname: nicknameInput.value.trim() || undefined });
+  }
+}, 15000);
 
 function connect(): void {
   if (reconnectTimer !== null) {

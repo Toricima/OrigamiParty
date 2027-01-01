@@ -593,6 +593,36 @@ body {
   box-shadow: 1px 1px 0 var(--cocoa-border);
 }
 
+.btn-awake {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 2px solid var(--cocoa-border);
+  background: linear-gradient(135deg, #f3ede0 0%, #e4d8c0 100%);
+  color: #6b5844;
+  border-radius: 5px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 2px 3px 0 var(--cocoa-border);
+  white-space: nowrap;
+}
+
+.btn-awake.is-on {
+  border-color: #2f8f4e;
+  background: linear-gradient(135deg, #e6faeb 0%, #c8f2d3 100%);
+  color: #196131;
+}
+
+.btn-awake:active {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 var(--cocoa-border);
+}
+
 .btn-leave {
   appearance: none;
   border: 2px solid #cfa083;

@@ -331,6 +331,7 @@ export function createTurnipStampede(ctx: MiniGameContext): MiniGameInstance {
     const gx = Math.cos(angle) * radius;
     const gz = Math.sin(angle) * radius;
     if (gz > 7.2) continue;
+    if (Math.abs(gx) < fenceCoord + 0.75 && Math.abs(gz) < fenceCoord + 0.75) continue;
 
     for (let b = 0; b < 3; b++) {
       const blade = new THREE.Mesh(tuftGeo, tuftMat);
@@ -988,17 +989,40 @@ export function createTurnipStampede(ctx: MiniGameContext): MiniGameInstance {
               }
             }
 
-            // Soft separation
-            const minSep = 0.88;
-            if (dist > 0.001 && dist < minSep) {
-              const push = (minSep - dist) * 0.5;
-              const nx = dx / dist;
-              const nz = dz / dist;
-              a.x -= nx * push;
-              a.z -= nz * push;
-              b.x += nx * push;
-              b.z += nz * push;
+            // Soft separation handled in dedicated 2-pass solver below
+          }
+        }
+
+        const minSep = 0.98;
+        let separated = false;
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < actors.length; i++) {
+            const a = actors[i];
+            for (let j = i + 1; j < actors.length; j++) {
+              const b = actors[j];
+              const dx = b.x - a.x;
+              const dz = b.z - a.z;
+              const dist = Math.hypot(dx, dz);
+              if (dist < minSep) {
+                const push = (minSep - dist) * 0.5;
+                const angle = dist > 0.001 ? Math.atan2(dz, dx) : (i * 1.7 + j * 2.3);
+                const nx = Math.cos(angle);
+                const nz = Math.sin(angle);
+                a.x = THREE.MathUtils.clamp(a.x - nx * push, -ARENA_HALF, ARENA_HALF);
+                a.z = THREE.MathUtils.clamp(a.z - nz * push, -ARENA_HALF, ARENA_HALF);
+                b.x = THREE.MathUtils.clamp(b.x + nx * push, -ARENA_HALF, ARENA_HALF);
+                b.z = THREE.MathUtils.clamp(b.z + nz * push, -ARENA_HALF, ARENA_HALF);
+                separated = true;
+              }
             }
+          }
+        }
+        if (separated) {
+          for (const actor of actors) {
+            actor.rig.group.position.x = actor.x;
+            actor.rig.group.position.z = actor.z;
+            actor.ringMesh.position.x = actor.x;
+            actor.ringMesh.position.z = actor.z;
           }
         }
       }

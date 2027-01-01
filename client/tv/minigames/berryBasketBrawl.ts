@@ -802,12 +802,13 @@ export function createBerryBasketBrawl(ctx: MiniGameContext): MiniGameInstance {
     const isGolden = forceGolden || Math.random() < (timeLeft <= 10 ? 0.28 : 0.17);
     // Bias toss gently toward the playable center so berries stay easy to reach
     const toCenterAngle = Math.atan2(-bush.z, -bush.x);
-    const angle = toCenterAngle + (Math.random() - 0.5) * 2.4;
-    const speed = 2.6 + Math.random() * 2.4;
+    const angle = toCenterAngle + (Math.random() - 0.5) * 2.1;
+    const speed = 3.2 + Math.random() * 2.2;
+    const startOffset = bush.radius * 0.85;
     spawnLooseBerry(
-      bush.x,
-      1.15,
-      bush.z,
+      bush.x + Math.cos(angle) * startOffset,
+      1.45,
+      bush.z + Math.sin(angle) * startOffset,
       Math.cos(angle) * speed,
       4.6 + Math.random() * 1.4,
       Math.sin(angle) * speed,

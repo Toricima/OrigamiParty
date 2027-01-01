@@ -289,6 +289,12 @@ export const DECREE_DECK: readonly DecreeCard[] = [
   },
 ];
 
+export interface MiniGameControlItem {
+  key: string;
+  action: string;
+  detail: string;
+}
+
 export interface MiniGameMeta {
   id: MiniGameId;
   title: string;
@@ -296,6 +302,13 @@ export interface MiniGameMeta {
   durationSec: number;
   tagline: string;
   controlsHint: string;
+  controls: readonly MiniGameControlItem[];
+  roleControls?: {
+    soloLabel: string;
+    solo: readonly MiniGameControlItem[];
+    trioLabel: string;
+    trio: readonly MiniGameControlItem[];
+  };
 }
 
 export const MINIGAME_META: Record<MiniGameId, MiniGameMeta> = {
@@ -306,6 +319,11 @@ export const MINIGAME_META: Record<MiniGameId, MiniGameMeta> = {
     durationSec: 28,
     tagline: 'Giant Koi are splashing the pond! Stay dry to win!',
     controlsHint: 'D-Pad: Move • A: Hop • B: Shove Rival',
+    controls: [
+      { key: 'D-Pad / WASD', action: 'Move', detail: 'Steer across safe lilypads' },
+      { key: 'A / Space', action: 'Hop', detail: 'Jump over gaps & sinking pads' },
+      { key: 'B / Shift', action: 'Shove', detail: 'Bump nearby rivals into the pond!' },
+    ],
   },
   turnip_stampede: {
     id: 'turnip_stampede',
@@ -314,6 +332,10 @@ export const MINIGAME_META: Record<MiniGameId, MiniGameMeta> = {
     durationSec: 28,
     tagline: 'Grab White (+1) & Golden (+3) turnips! Dodge Purple Rotten ones!',
     controlsHint: 'D-Pad: Run • A: Dash & Bonk Rivals',
+    controls: [
+      { key: 'D-Pad / WASD', action: 'Run', detail: 'Collect White (+1) & Gold (+3), avoid Purple (-1)' },
+      { key: 'A / Space', action: 'Dash & Bonk', detail: 'Burst forward to knock a turnip off rivals!' },
+    ],
   },
   berry_basket_brawl: {
     id: 'berry_basket_brawl',
@@ -322,6 +344,11 @@ export const MINIGAME_META: Record<MiniGameId, MiniGameMeta> = {
     durationSec: 32,
     tagline: '2 vs 2! Grab berries and drop them in your team wagon!',
     controlsHint: 'D-Pad: Run • A: Pick / Toss • B: Dash Bump',
+    controls: [
+      { key: 'D-Pad / WASD', action: 'Run', detail: 'Carry up to 2 berries back to your team wagon' },
+      { key: 'A / Space', action: 'Pick / Toss', detail: 'Grab nearby berries or toss them into the wagon' },
+      { key: 'B / Shift', action: 'Dash Bump', detail: 'Bonk rivals to stun them & drop their berries!' },
+    ],
   },
   turnip_turret_trouble: {
     id: 'turnip_turret_trouble',
@@ -330,6 +357,66 @@ export const MINIGAME_META: Record<MiniGameId, MiniGameMeta> = {
     durationSec: 28,
     tagline: '1 Cannon Operator vs 3 Runners! Dodge the rolling turnips!',
     controlsHint: 'Turret: D-Pad Aim, A Fire, B Spread • Trio: D-Pad Run, A Dodge Hop',
+    controls: [],
+    roleControls: {
+      soloLabel: '🎯 Turret Operator (1)',
+      solo: [
+        { key: 'D-Pad / WASD', action: 'Aim', detail: 'Rotate the turnip cannon' },
+        { key: 'A / Space', action: 'Fire', detail: 'Shoot a fast rolling turnip' },
+        { key: 'B / Shift', action: '3-Way Spread', detail: 'Blast 3 turnips at once when charged!' },
+      ],
+      trioLabel: '🏃 Runners (3)',
+      trio: [
+        { key: 'D-Pad / WASD', action: 'Run', detail: 'Weave around the plaza & dodge shots' },
+        { key: 'A / Space', action: 'Dodge Hop', detail: 'Leap cleanly over rolling turnips!' },
+      ],
+    },
+  },
+  bumper_ice: {
+    id: 'bumper_ice',
+    title: 'Origami Bumper Rink',
+    category: 'ffa',
+    durationSec: 26,
+    tagline: 'Slide & bump rivals off the shrinking origami ice rink!',
+    controlsHint: 'D-Pad: Slide • A: Boost Bump',
+    controls: [
+      { key: 'D-Pad / WASD', action: 'Slide', detail: 'Steer across the slippery ice rink' },
+      { key: 'A / Space', action: 'Boost Bump', detail: 'Ram rivals with extra knockback to knock them off!' },
+    ],
+  },
+  lantern_relay: {
+    id: 'lantern_relay',
+    title: 'Paper Lantern Relay',
+    category: '2v2',
+    durationSec: 30,
+    tagline: '2 vs 2! Light & steal paper lanterns for your team color!',
+    controlsHint: 'D-Pad: Run • A: Light / Steal Lantern • B: Dash Bump',
+    controls: [
+      { key: 'D-Pad / WASD', action: 'Run', detail: 'Sprint between the 7 plaza lanterns' },
+      { key: 'A / Space', action: 'Light / Steal', detail: 'Flip a nearby lantern to your team color!' },
+      { key: 'B / Shift', action: 'Dash Bump', detail: 'Stun rivals to defend your lit lanterns!' },
+    ],
+  },
+  spotlight_stampede: {
+    id: 'spotlight_stampede',
+    title: 'Mayor’s Spotlight Audit',
+    category: '1v3',
+    durationSec: 26,
+    tagline: '1 Solo Auditor sweeps the giant rubber stamp vs 3 dodging runners!',
+    controlsHint: 'Auditor: D-Pad Aim, A Stamp Slam • Runners: D-Pad Run, A Dodge Dash',
+    controls: [],
+    roleControls: {
+      soloLabel: '🔦 Solo Auditor (1)',
+      solo: [
+        { key: 'D-Pad / WASD', action: 'Sweep Beam', detail: 'Aim the giant golden spotlight across the yard' },
+        { key: 'A / Space', action: 'THWACK! Stamp', detail: 'Slam the giant Audit Stamp onto the spotlight!' },
+      ],
+      trioLabel: '🏃 Runners (3)',
+      trio: [
+        { key: 'D-Pad / WASD', action: 'Run', detail: 'Weave around stone pillars & stay out of the beam' },
+        { key: 'A / Space', action: 'Dodge Dash', detail: 'Quick burst of speed to escape before THWACK!' },
+      ],
+    },
   },
 };
 

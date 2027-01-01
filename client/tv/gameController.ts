@@ -105,6 +105,7 @@ export class GameController {
   } | null = null;
   private diceAwaitResolve: (() => void) | null = null;
   private diceAwaitSeat = -1;
+  private mgReadyResolve: (() => void) | null = null;
 
   private lobbyOverlay = document.getElementById('lobby-overlay')!;
   private lobbySeatsEl = document.getElementById('lobby-seats')!;
@@ -118,6 +119,7 @@ export class GameController {
   private stampBadgeEl = document.getElementById('stamp-badge')!;
   private actionModalEl = document.getElementById('action-modal')!;
   private actionCardEl = document.getElementById('action-card')!;
+  private forkHintEl = document.getElementById('fork-hint')!;
   private mgHudEl = document.getElementById('mg-hud')!;
   private mgTitlePillEl = document.getElementById('mg-title-pill')!;
   private mgTimerPillEl = document.getElementById('mg-timer-pill')!;
@@ -136,8 +138,37 @@ export class GameController {
     this.boardScene.setCameraMode('overview');
     this.syncInputModes();
     this.bindLobbyDom();
+    this.bindForkCanvasClick();
     this.renderLobbySeats();
     this.renderPlayerHud();
+  }
+
+  private bindForkCanvasClick(): void {
+    const canvas = document.getElementById('game-canvas');
+    if (!canvas) return;
+    canvas.addEventListener('pointerdown', (ev: PointerEvent) => {
+      const fs = this.forkState;
+      if (!fs) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      const hitIdx = this.boardScene.pickForkArrowAtNdc(ndcX, ndcY);
+      if (hitIdx === null || hitIdx < 0 || hitIdx >= fs.options.length) return;
+      if (hitIdx === fs.selectedIdx) {
+        const chosen = fs.options[fs.selectedIdx];
+        const resolve = fs.resolve;
+        this.forkState = null;
+        this.boardScene.hideForkArrows();
+        this.forkHintEl.classList.add('hidden');
+        resolve(chosen);
+      } else {
+        fs.selectedIdx = hitIdx;
+        this.boardScene.showForkArrows(fs.fromSpaceId, fs.options, fs.selectedIdx);
+        this.boardScene.facePlayerTowardSpace(fs.seatIndex, fs.options[fs.selectedIdx]);
+        this.audio.playDiceTick();
+      }
+    });
   }
 
   public getActiveMiniGame(): MiniGameInstance | null {
@@ -250,6 +281,17 @@ export class GameController {
       }
     }
 
+    if (this.mgReadyResolve) {
+      for (const p of this.players) {
+        if (p.mode !== 'ai' && this.input.justPressed(p.seatIndex, 'a')) {
+          const fn = this.mgReadyResolve;
+          this.mgReadyResolve = null;
+          fn();
+          break;
+        }
+      }
+    }
+
     if (this.forkState) {
       const fs = this.forkState;
       if (
@@ -258,22 +300,22 @@ export class GameController {
       ) {
         fs.selectedIdx = (fs.selectedIdx + fs.options.length - 1) % fs.options.length;
         this.boardScene.showForkArrows(fs.fromSpaceId, fs.options, fs.selectedIdx);
+        this.boardScene.facePlayerTowardSpace(fs.seatIndex, fs.options[fs.selectedIdx]);
         this.audio.playDiceTick();
-        this.renderForkModal();
       } else if (
         this.input.justPressed(fs.seatIndex, 'right') ||
         this.input.justPressed(fs.seatIndex, 'down')
       ) {
         fs.selectedIdx = (fs.selectedIdx + 1) % fs.options.length;
         this.boardScene.showForkArrows(fs.fromSpaceId, fs.options, fs.selectedIdx);
+        this.boardScene.facePlayerTowardSpace(fs.seatIndex, fs.options[fs.selectedIdx]);
         this.audio.playDiceTick();
-        this.renderForkModal();
       } else if (this.input.justPressed(fs.seatIndex, 'a')) {
         const chosen = fs.options[fs.selectedIdx];
         const resolve = fs.resolve;
         this.forkState = null;
         this.boardScene.hideForkArrows();
-        this.hideActionModal();
+        this.forkHintEl.classList.add('hidden');
         resolve(chosen);
       }
     }
@@ -609,6 +651,7 @@ export class GameController {
 
   private promptFork(seatIndex: number, fromSpaceId: number, options: number[]): Promise<number> {
     return new Promise((resolve) => {
+      this.hideActionModal();
       this.forkState = {
         seatIndex,
         fromSpaceId,
@@ -617,52 +660,10 @@ export class GameController {
         resolve,
       };
       this.boardScene.showForkArrows(fromSpaceId, options, 0);
-      this.renderForkModal();
-    });
-  }
-
-  private renderForkModal(): void {
-    const fs = this.forkState;
-    if (!fs) return;
-    const p = this.players[fs.seatIndex];
-    const labels = fs.options.map((id) => {
-      const sp = getSpace(id);
-      const distClaw = shortestBoardDistance(id, this.clawSpaceId);
-      return {
-        id,
-        title: sp.isShortcut ? '🌉 Risky Shortcut' : '🏡 Scenic Town Loop',
-        sub: `${distClaw} steps to Claw Booth`,
-      };
-    });
-
-    this.showActionHtml(`
-      <h2>${p.emoji} Pick Your Path!</h2>
-      <p>Use Left / Right to aim the 3D arrow, then press A!</p>
-      <div class="choice-row">
-        ${labels
-          .map(
-            (l, idx) => `
-          <button class="choice-btn ${idx === fs.selectedIdx ? 'selected' : ''}" data-fork="${idx}">
-            <span>${l.title}</span>
-            <small style="opacity:.75">${l.sub}</small>
-          </button>
-        `
-          )
-          .join('')}
-      </div>
-    `);
-
-    this.actionCardEl.querySelectorAll<HTMLButtonElement>('[data-fork]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!this.forkState) return;
-        const idx = Number(btn.dataset.fork);
-        const chosen = this.forkState.options[idx];
-        const resolve = this.forkState.resolve;
-        this.forkState = null;
-        this.boardScene.hideForkArrows();
-        this.hideActionModal();
-        resolve(chosen);
-      });
+      this.boardScene.facePlayerTowardSpace(seatIndex, options[0]);
+      const p = this.players[seatIndex];
+      this.forkHintEl.innerHTML = `${p.emoji} <strong>${p.name}</strong> &nbsp;•&nbsp; ⬅️➡️ Aim Arrow &nbsp;•&nbsp; <strong>A / SPACE</strong> Go`;
+      this.forkHintEl.classList.remove('hidden');
     });
   }
 
@@ -785,7 +786,7 @@ export class GameController {
     seats: number[],
     runId: number,
     isTieBreaker: boolean,
-    displayRolls: Map<number, number>
+    displayRolls: Map<number, { initial: number; tieBreaker?: number }>
   ): Promise<number[]> {
     if (seats.length <= 1) return [...seats];
 
@@ -794,7 +795,12 @@ export class GameController {
       if (this.matchRunId !== runId) return seats;
       const roll = await this.rollSingleOrderDie(seat, isTieBreaker);
       rolls.push({ seatIndex: seat, roll });
-      displayRolls.set(seat, roll);
+      const prev = displayRolls.get(seat);
+      if (isTieBreaker && prev) {
+        displayRolls.set(seat, { initial: prev.initial, tieBreaker: roll });
+      } else {
+        displayRolls.set(seat, { initial: roll });
+      }
     }
 
     const { orderedSeats, tiedGroups } = resolveTurnOrderRolls(rolls);
@@ -823,7 +829,7 @@ export class GameController {
   private async runTurnOrderRollOff(runId: number): Promise<void> {
     this.phase = 'turn_order';
     this.turnTextEl.textContent = 'TURN ORDER ROLL';
-    const finalRolls = new Map<number, number>();
+    const finalRolls = new Map<number, { initial: number; tieBreaker?: number }>();
     const finalOrder = await this.resolveOrderRecursive([0, 1, 2, 3], runId, false, finalRolls);
     if (this.matchRunId !== runId) return;
 
@@ -847,11 +853,16 @@ export class GameController {
         ${finalOrder
           .map((seat, rank) => {
             const pl = this.players[seat];
-            const rolled = finalRolls.get(seat) ?? '-';
+            const rec = finalRolls.get(seat);
+            const rollLabel = rec
+              ? rec.tieBreaker !== undefined
+                ? `Rolled ${rec.initial} (TB: ${rec.tieBreaker})`
+                : `Rolled ${rec.initial}`
+              : 'Rolled -';
             return `
               <div class="result-row ${rank === 0 ? 'winner' : ''}">
                 <span><strong>${ordinals[rank]}</strong> &nbsp; ${pl.emoji} ${pl.name}</span>
-                <span>🎲 Rolled ${rolled}</span>
+                <span>🎲 ${rollLabel}</span>
               </div>
             `;
           })
@@ -1561,26 +1572,10 @@ export class GameController {
     const meta = MINIGAME_META[mgId];
     this.phase = 'minigame_intro';
     this.matchHudEl.classList.add('hidden');
+    this.forkHintEl.classList.add('hidden');
     this.broadcastRoomState();
 
-    const teamDesc =
-      teams.category === '2v2'
-        ? `🔵 ${teams.groups[0].map((s) => this.players[s].name).join(' & ')}  VS  🔴 ${teams.groups[1].map((s) => this.players[s].name).join(' & ')}`
-        : teams.category === '1v3'
-          ? `🎯 SOLO: ${this.players[teams.groups[0][0]].name}  VS  🏃 TRIO: ${teams.groups[1].map((s) => this.players[s].name).join(', ')}`
-          : '🌟 EVERYONE FOR THEMSELVES!';
-
-    this.showActionHtml(`
-      <div class="rarity-pill rare">${meta.category.toUpperCase()} MINI-GAME</div>
-      <h2>${meta.title}</h2>
-      <p>${meta.tagline}</p>
-      <div style="font-weight:900;font-size:18px;margin-bottom:10px;color:#8b5a2b">${teamDesc}</div>
-      <div style="background:#fdf3dc;border-radius:12px;padding:10px;font-weight:800;font-size:15px">
-        🎮 ${meta.controlsHint}
-      </div>
-      <div id="mg-countdown" style="font-size:48px;font-weight:950;color:#d62828;margin-top:12px">3</div>
-    `);
-
+    // Create the 3D mini-game arena immediately so it renders live behind the controls briefing
     this.activeMiniGame = createMiniGame(mgId, {
       players: this.players,
       teams,
@@ -1589,11 +1584,85 @@ export class GameController {
     });
     this.activeMiniGame.resize(window.innerWidth, window.innerHeight);
 
+    const teamDesc =
+      teams.category === '2v2'
+        ? `🔵 ${teams.groups[0].map((s) => this.players[s].name).join(' & ')}  VS  🔴 ${teams.groups[1].map((s) => this.players[s].name).join(' & ')}`
+        : teams.category === '1v3'
+          ? `🎯 SOLO: ${this.players[teams.groups[0][0]].name}  VS  🏃 TRIO: ${teams.groups[1].map((s) => this.players[s].name).join(', ')}`
+          : '🌟 EVERYONE FOR THEMSELVES!';
+
+    const renderControlRows = (items: typeof meta.controls): string =>
+      items
+        .map(
+          (c) => `
+        <div class="mg-ctrl-row">
+          <span class="mg-ctrl-key">${c.key}</span>
+          <div class="mg-ctrl-text">
+            <strong>${c.action}</strong>
+            <span>${c.detail}</span>
+          </div>
+        </div>
+      `
+        )
+        .join('');
+
+    const controlsHtml = meta.roleControls
+      ? `
+        <div class="mg-ctrl-roles">
+          <div class="mg-ctrl-role-col">
+            <div class="mg-ctrl-role-title">${meta.roleControls.soloLabel}</div>
+            ${renderControlRows(meta.roleControls.solo)}
+          </div>
+          <div class="mg-ctrl-role-col">
+            <div class="mg-ctrl-role-title">${meta.roleControls.trioLabel}</div>
+            ${renderControlRows(meta.roleControls.trio)}
+          </div>
+        </div>
+      `
+      : `<div class="mg-ctrl-list">${renderControlRows(meta.controls)}</div>`;
+
+    const hasHuman = this.players.some((p) => p.mode !== 'ai');
+
+    this.showActionHtml(`
+      <div class="rarity-pill rare">${meta.category.toUpperCase()} MINI-GAME • CONTROLS</div>
+      <h2>${meta.title}</h2>
+      <p style="margin-bottom:8px">${meta.tagline}</p>
+      <div style="font-weight:900;font-size:16px;margin-bottom:12px;color:#8b5a2b">${teamDesc}</div>
+      <div class="mg-ctrl-box">
+        ${controlsHtml}
+      </div>
+      <button id="btn-mg-ready" class="btn-primary-big" style="margin-top:14px">
+        🚀 START MINI-GAME! <span class="key-badge">SPACE / A</span>
+      </button>
+    `);
+
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.mgReadyResolve = null;
+        this.audio.playDiceTick();
+        resolve();
+      };
+      this.mgReadyResolve = finish;
+      document.getElementById('btn-mg-ready')?.addEventListener('click', finish);
+      if (!hasHuman) {
+        setTimeout(finish, 3600);
+      }
+    });
+
+    // Crisp 3-2-1-GO countdown before action begins
+    this.showActionHtml(`
+      <div class="rarity-pill rare">${meta.title.toUpperCase()}</div>
+      <div id="mg-countdown" style="font-size:64px;font-weight:950;color:#d62828;margin:8px 0">3</div>
+    `);
+
     const cdEl = document.getElementById('mg-countdown')!;
     for (const label of ['3', '2', '1', 'GO!']) {
       cdEl.textContent = label;
       this.audio.playCountdown(label === 'GO!');
-      await sleep(label === 'GO!' ? 450 : 750);
+      await sleep(label === 'GO!' ? 450 : 700);
     }
 
     this.hideActionModal();

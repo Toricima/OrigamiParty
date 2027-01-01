@@ -111,9 +111,11 @@ describe('Mini-Game team splits & Comedy Awards', () => {
     expect(split1v3.groups[1]).toEqual([1, 2, 3]);
   });
 
-  it('avoids immediate repeats when picking FFA mini-games', () => {
-    const next = selectMiniGameForCategory('ffa', ['lilypad_plunge'], () => 0);
-    expect(next).toBe('turnip_stampede');
+  it('avoids immediate repeats when picking FFA, 2v2, and 1v3 mini-games', () => {
+    expect(selectMiniGameForCategory('ffa', ['lilypad_plunge'], () => 0)).toBe('turnip_stampede');
+    expect(selectMiniGameForCategory('ffa', ['turnip_stampede'], () => 0.99)).toBe('bumper_ice');
+    expect(selectMiniGameForCategory('2v2', ['berry_basket_brawl'], () => 0)).toBe('lantern_relay');
+    expect(selectMiniGameForCategory('1v3', ['turnip_turret_trouble'], () => 0)).toBe('spotlight_stampede');
   });
 
   it('grants 2 Comedy Awards based on match stats', () => {

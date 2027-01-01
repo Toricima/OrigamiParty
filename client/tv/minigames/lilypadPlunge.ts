@@ -323,7 +323,9 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
   pondFloor.position.y = -1.75;
   scene.add(pondFloor);
 
-  const waterGeo = new THREE.PlaneGeometry(24, 24, 18, 18);
+  const dockOffset = 6.25;
+  const pondSpan = dockOffset * 2 + 0.1;
+  const waterGeo = new THREE.PlaneGeometry(pondSpan, pondSpan, 18, 18);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x2cc8db,
@@ -349,18 +351,29 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
   const arenaGroup = new THREE.Group();
   scene.add(arenaGroup);
 
-  // Surrounding grassy shore apron
+  // Surrounding grassy shore banks aligned flush to the square wooden dock (zero water bleed)
   const shoreMat = new THREE.MeshStandardMaterial({
     color: 0x77cf62,
     roughness: 0.88,
     flatShading: true,
   });
-  const shoreRing = new THREE.Mesh(new THREE.RingGeometry(8.2, 24, 8), shoreMat);
-  shoreRing.rotation.x = -Math.PI / 2;
-  shoreRing.rotation.z = Math.PI / 8;
-  shoreRing.position.y = 0.04;
-  shoreRing.receiveShadow = true;
-  arenaGroup.add(shoreRing);
+  const bankOuter = 24;
+  const bankInner = dockOffset;
+  const bankDepth = bankOuter - bankInner;
+  const bankCenter = bankInner + bankDepth / 2;
+  const bankStrips: Array<[number, number, number, number]> = [
+    [0, -bankCenter, bankOuter * 2, bankDepth], // North bank
+    [0, bankCenter, bankOuter * 2, bankDepth],  // South bank
+    [-bankCenter, 0, bankDepth, bankInner * 2], // West bank
+    [bankCenter, 0, bankDepth, bankInner * 2],  // East bank
+  ];
+  for (const [bx, bz, bw, bd] of bankStrips) {
+    const bank = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), shoreMat);
+    bank.rotation.x = -Math.PI / 2;
+    bank.position.set(bx, 0.12, bz);
+    bank.receiveShadow = true;
+    arenaGroup.add(bank);
+  }
 
   // Wooden dock border around the pond
   const woodMat = new THREE.MeshStandardMaterial({
@@ -373,7 +386,6 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
     roughness: 0.86,
     flatShading: true,
   });
-  const dockOffset = 6.25;
   const beamLength = dockOffset * 2 + 1.1;
 
   const northBeam = new THREE.Mesh(new THREE.BoxGeometry(beamLength, 0.42, 0.85), woodMat);
@@ -476,7 +488,7 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
 
   // 4x4 Grid of 16 chunky 3D lilypads
   const sharedPadGeo = createLilypadGeometry();
-  const warningRingGeo = new THREE.RingGeometry(PAD_RADIUS * 0.96, PAD_RADIUS * 1.24, 8);
+  const warningRingGeo = new THREE.RingGeometry(PAD_RADIUS * 0.92, PAD_RADIUS * 1.12, 8);
   warningRingGeo.rotateX(-Math.PI / 2);
 
   const lotusPadIndices = new Set([0, 3, 6, 11, 13]);
@@ -510,10 +522,11 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
       if (lotusPadIndices.has(index)) {
         const lotus = createLotusBlossom();
         const lotusAngle = baseRotY + Math.PI * 0.85;
+        lotus.scale.setScalar(0.82);
         lotus.position.set(
-          Math.cos(lotusAngle) * 0.56,
+          Math.cos(lotusAngle) * 0.72,
           0.16,
-          Math.sin(lotusAngle) * 0.56,
+          Math.sin(lotusAngle) * 0.72,
         );
         group.add(lotus);
       }
@@ -525,9 +538,10 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
         transparent: true,
         opacity: 0,
         side: THREE.DoubleSide,
+        depthWrite: false,
       });
       const warningRing = new THREE.Mesh(warningRingGeo, warningMat);
-      warningRing.position.set(x, 0.05, z);
+      warningRing.position.set(x, 0.025, z);
       scene.add(warningRing);
 
       scene.add(group);
@@ -997,9 +1011,9 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
           pad.group.rotation.x = Math.sin(pad.stateTimer * 28) * (0.08 + t * 0.12);
           pad.group.rotation.z = Math.cos(pad.stateTimer * 25) * (0.08 + t * 0.12);
 
-          // Expanding warning ripple ring
+          // Expanding warning ripple ring (kept clear of adjacent lilypads)
           const ringCycle = (pad.stateTimer * 2.2) % 1;
-          pad.warningRing.scale.setScalar(0.88 + ringCycle * 0.42);
+          pad.warningRing.scale.setScalar(0.92 + ringCycle * 0.18);
           pad.warningMat.opacity = (1 - ringCycle) * 0.85;
 
           if (pad.stateTimer >= pad.telegraphDuration) {
@@ -1203,9 +1217,10 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
         animateVillagerRig(actor.rig, dt, isMoving || actor.y > 0.1, false);
       }
 
-      // Soft villager-to-villager bump separation
+      // Soft villager-to-villager bump separation (synced immediately to prevent visual clipping)
       if (!finishTriggered) {
-        const minSep = 0.86;
+        const minSep = 0.96;
+        let separated = false;
         for (let i = 0; i < actors.length; i++) {
           const a = actors[i];
           if (a.eliminated) continue;
@@ -1215,15 +1230,26 @@ export function createLilypadPlunge(ctx: MiniGameContext): MiniGameInstance {
             const dx = b.x - a.x;
             const dz = b.z - a.z;
             const dist = Math.hypot(dx, dz);
-            if (dist > 0.001 && dist < minSep) {
+            if (dist < minSep) {
               const push = (minSep - dist) * 0.5;
-              const nx = dx / dist;
-              const nz = dz / dist;
-              a.x -= nx * push;
-              a.z -= nz * push;
-              b.x += nx * push;
-              b.z += nz * push;
+              const angle = dist > 0.001 ? Math.atan2(dz, dx) : (i * 1.7 + j * 2.3);
+              const nx = Math.cos(angle);
+              const nz = Math.sin(angle);
+              a.x = THREE.MathUtils.clamp(a.x - nx * push, -POND_HALF_EXTENT, POND_HALF_EXTENT);
+              a.z = THREE.MathUtils.clamp(a.z - nz * push, -POND_HALF_EXTENT, POND_HALF_EXTENT);
+              b.x = THREE.MathUtils.clamp(b.x + nx * push, -POND_HALF_EXTENT, POND_HALF_EXTENT);
+              b.z = THREE.MathUtils.clamp(b.z + nz * push, -POND_HALF_EXTENT, POND_HALF_EXTENT);
+              separated = true;
             }
+          }
+        }
+        if (separated) {
+          for (const actor of actors) {
+            if (actor.eliminated) continue;
+            actor.rig.group.position.x = actor.x;
+            actor.rig.group.position.z = actor.z;
+            actor.ringMesh.position.x = actor.x;
+            actor.ringMesh.position.z = actor.z;
           }
         }
       }

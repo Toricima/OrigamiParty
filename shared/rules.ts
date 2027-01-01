@@ -121,9 +121,9 @@ export function selectMiniGameForCategory(
   rng: () => number = Math.random
 ): MiniGameId {
   const byCategory: Record<MiniGameCategory, MiniGameId[]> = {
-    ffa: ['lilypad_plunge', 'turnip_stampede'],
-    '2v2': ['berry_basket_brawl'],
-    '1v3': ['turnip_turret_trouble'],
+    ffa: ['lilypad_plunge', 'turnip_stampede', 'bumper_ice'],
+    '2v2': ['berry_basket_brawl', 'lantern_relay'],
+    '1v3': ['turnip_turret_trouble', 'spotlight_stampede'],
   };
 
   const pool = byCategory[category];

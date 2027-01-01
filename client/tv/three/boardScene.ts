@@ -30,7 +30,7 @@ import {
   getWoodPlankTexture,
 } from './textures';
 
-export type CameraMode = 'overview' | 'follow' | 'claw' | 'shop' | 'podium';
+export type CameraMode = 'overview' | 'follow' | 'dice' | 'claw' | 'shop' | 'podium';
 
 interface ActiveHop {
   from: THREE.Vector3;
@@ -394,14 +394,14 @@ function createClockTexture(): THREE.CanvasTexture {
 function clusterOffset(slotIndex: number, count: number): { x: number; z: number } {
   if (count <= 1) return { x: 0, z: 0 };
   if (count === 2) {
-    return { x: slotIndex === 0 ? -0.34 : 0.34, z: 0 };
+    return { x: slotIndex === 0 ? -0.44 : 0.44, z: 0 };
   }
   if (count === 3) {
     const angle = (slotIndex / 3) * Math.PI * 2 - Math.PI / 2;
-    return { x: Math.cos(angle) * 0.38, z: Math.sin(angle) * 0.38 };
+    return { x: Math.cos(angle) * 0.48, z: Math.sin(angle) * 0.48 };
   }
-  const cols = [-0.32, 0.32, -0.32, 0.32];
-  const rows = [-0.3, -0.3, 0.3, 0.3];
+  const cols = [-0.46, 0.46, -0.46, 0.46];
+  const rows = [-0.42, -0.42, 0.42, 0.42];
   return { x: cols[slotIndex % 4], z: rows[slotIndex % 4] };
 }
 
@@ -454,7 +454,16 @@ export class BoardScene {
   } | null = null;
 
   private forkArrowsGroup = new THREE.Group();
-  private forkArrowMeshes: Array<{ mesh: THREE.Object3D; selected: boolean; baseY: number }> = [];
+  private forkArrowMeshes: Array<{
+    mesh: THREE.Object3D;
+    selected: boolean;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    dirX: number;
+    dirZ: number;
+    optionIdx: number;
+  }> = [];
 
   private particlesGroup = new THREE.Group();
   private particles: ParticleItem[] = [];
@@ -813,6 +822,7 @@ export class BoardScene {
     this.diceCount = diceCount === 2 || value2 !== undefined ? 2 : 1;
     this.dice.group.visible = true;
     this.dice2.group.visible = this.diceCount === 2;
+    this.setCameraMode('dice', this.diceSeat);
 
     if (!rolling && value1 !== undefined) {
       this.dice.setFace(value1);
@@ -851,6 +861,7 @@ export class BoardScene {
     this.diceCount = roll2 !== undefined ? 2 : 1;
     this.dice.group.visible = true;
     this.dice2.group.visible = this.diceCount === 2;
+    this.setCameraMode('dice', this.diceSeat);
 
     return new Promise<void>((resolve) => {
       this.diceHitAnim = {
@@ -870,6 +881,9 @@ export class BoardScene {
     this.diceRolling = false;
     this.dice.group.visible = false;
     this.dice2.group.visible = false;
+    if (this.cameraMode === 'dice') {
+      this.cameraMode = 'follow';
+    }
     if (this.diceHitAnim) {
       this.diceHitAnim.resolve();
       this.diceHitAnim = null;
@@ -880,16 +894,19 @@ export class BoardScene {
     this.clawFlashSale = flashSale;
     const sp = getSpace(spaceId);
 
-    // Offset slightly outward from island center so villagers can stand cleanly on the pad in front
+    // Offset inward on outer-ring pads so the cabinet base never overhangs the island cliff edge,
+    // and outward on inner shortcut pads (like Bridge Plaza) so villagers stand cleanly in front.
     const radial = new THREE.Vector2(sp.x, sp.z);
-    if (radial.lengthSq() < 0.01) {
+    const distFromCenter = radial.length();
+    if (distFromCenter < 0.01) {
       radial.set(0, -1);
     } else {
-      radial.normalize();
+      radial.divideScalar(distFromCenter);
     }
-    const offsetDist = 1.85;
-    const bx = sp.x + radial.x * offsetDist;
-    const bz = sp.z + radial.y * offsetDist;
+    const dirSign = distFromCenter > 7.5 ? -1 : 1;
+    const offsetDist = distFromCenter > 7.5 ? 1.78 : 1.68;
+    const bx = sp.x + radial.x * offsetDist * dirSign;
+    const bz = sp.z + radial.y * offsetDist * dirSign;
 
     this.clawBooth.group.position.set(bx, sp.y - 0.02, bz);
     // Face back toward the pad tile
@@ -932,10 +949,16 @@ export class BoardScene {
     }
     const sp = getSpace(spaceId);
     const radial = new THREE.Vector2(sp.x, sp.z);
-    if (radial.lengthSq() < 0.01) radial.set(0, -1);
-    else radial.normalize();
+    const distFromCenter = radial.length();
+    if (distFromCenter < 0.01) radial.set(0, -1);
+    else radial.divideScalar(distFromCenter);
 
-    this.vaultPedestal.position.set(sp.x + radial.x * 1.55, sp.y - 0.02, sp.z + radial.y * 1.55);
+    const dirSign = distFromCenter > 7.5 ? -1 : 1;
+    this.vaultPedestal.position.set(
+      sp.x + radial.x * 1.55 * dirSign,
+      sp.y - 0.02,
+      sp.z + radial.y * 1.55 * dirSign
+    );
     this.vaultPedestal.visible = true;
   }
 
@@ -954,40 +977,71 @@ export class BoardScene {
       const arrow = new THREE.Group();
       const mat = isSelected
         ? makeMat('#ffe066', {
-            roughness: 0.25,
-            emissive: '#ffb703',
-            emissiveIntensity: 0.65,
+            roughness: 0.22,
+            emissive: '#ffaa00',
+            emissiveIntensity: 0.9,
           })
         : makeMat('#dff6ff', {
             roughness: 0.45,
             transparent: true,
-            opacity: 0.72,
+            opacity: 0.62,
           });
 
-      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.56), mat);
-      shaft.position.z = -0.2;
-      const head = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 4), mat);
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.66), mat);
+      shaft.position.z = -0.22;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.58, 4), mat);
       head.rotation.x = Math.PI / 2;
       head.rotation.y = Math.PI / 4;
-      head.position.z = 0.28;
+      head.position.z = 0.34;
       arrow.add(shaft, head);
 
-      const scale = isSelected ? 1.24 : 0.88;
+      const scale = isSelected ? 1.52 : 0.96;
       arrow.scale.setScalar(scale);
 
-      const baseY = Math.max(fromSp.y, targetSp.y) + (isSelected ? 1.25 : 0.95);
-      arrow.position.set(
-        fromSp.x + dir.x * Math.min(1.65, dist * 0.52),
-        baseY,
-        fromSp.z + dir.z * Math.min(1.65, dist * 0.52)
-      );
+      const baseX = fromSp.x + dir.x * Math.min(1.75, dist * 0.54);
+      const baseY = Math.max(fromSp.y, targetSp.y) + (isSelected ? 1.38 : 1.02);
+      const baseZ = fromSp.z + dir.z * Math.min(1.75, dist * 0.54);
+      arrow.position.set(baseX, baseY, baseZ);
       arrow.rotation.y = Math.atan2(dir.x, dir.z);
 
       enableShadows(arrow, true, false);
-      applyOrigamiStyle(arrow, { creaseColor: 0x2f2319, creaseOpacity: 0.4, thresholdAngle: 20 });
+      applyOrigamiStyle(arrow, { creaseColor: 0x2f2319, creaseOpacity: 0.45, thresholdAngle: 20 });
       this.forkArrowsGroup.add(arrow);
-      this.forkArrowMeshes.push({ mesh: arrow, selected: isSelected, baseY });
+      this.forkArrowMeshes.push({
+        mesh: arrow,
+        selected: isSelected,
+        baseX,
+        baseY,
+        baseZ,
+        dirX: dir.x,
+        dirZ: dir.z,
+        optionIdx: idx,
+      });
     });
+  }
+
+  public facePlayerTowardSpace(seatIndex: number, targetSpaceId: number): void {
+    if (seatIndex < 0 || seatIndex >= this.villagers.length) return;
+    const rig = this.villagers[seatIndex];
+    const targetSp = getSpace(targetSpaceId);
+    const dx = targetSp.x - rig.group.position.x;
+    const dz = targetSp.z - rig.group.position.z;
+    if (dx * dx + dz * dz > 0.0001) {
+      rig.group.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+
+  public pickForkArrowAtNdc(ndcX: number, ndcY: number): number | null {
+    if (this.forkArrowMeshes.length === 0) return null;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    for (const item of this.forkArrowMeshes) {
+      const hits = raycaster.intersectObject(item.mesh, true);
+      if (hits.length > 0) {
+        return item.optionIdx;
+      }
+    }
+    return null;
   }
 
   public hideForkArrows(): void {
@@ -1957,8 +2011,8 @@ export class BoardScene {
     // 4 sturdy corner wooden awning posts
     for (const sx of [-1.24, 1.24]) {
       for (const sz of [-0.42, 0.42]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 2.15, 6), darkWood);
-        post.position.set(sx, 1.075, sz);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 2.45, 6), darkWood);
+        post.position.set(sx, 1.225, sz);
         stall.add(post);
       }
     }
@@ -1972,22 +2026,22 @@ export class BoardScene {
         new THREE.BoxGeometry(sw, 0.11, 1.46),
         makeOrigamiMaterial(i % 2 === 0 ? stripeA : stripeB)
       );
-      sl.position.set(-totalAwningW / 2 + sw * (i + 0.5), 2.16, 0.06);
+      sl.position.set(-totalAwningW / 2 + sw * (i + 0.5), 2.46, 0.06);
       sl.rotation.x = 0.22;
       stall.add(sl);
     }
 
     // Warm glowing counter lamp hanging under the striped awning + local PointLight!
     const lampCord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.24, 5), darkWood);
-    lampCord.position.set(0, 2.02, 0.46);
+    lampCord.position.set(0, 2.32, 0.46);
     const lampShade = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.15, 0),
       makeOrigamiMaterial('#ffeaa7', { emissive: '#ffcf56', emissiveIntensity: 1.05 })
     );
     lampShade.scale.set(1.1, 0.85, 1.1);
-    lampShade.position.set(0, 1.84, 0.46);
+    lampShade.position.set(0, 2.14, 0.46);
     const lampLight = new THREE.PointLight('#ffd070', 1.75, 10, 1.4);
-    lampLight.position.set(0, 1.78, 0.55);
+    lampLight.position.set(0, 2.08, 0.55);
     stall.add(lampCord, lampShade, lampLight);
 
     // 3 wooden display pedestals along the counter top
@@ -2037,14 +2091,14 @@ export class BoardScene {
     stall.add(spotlightRing);
 
     // Cute wooden behind-counter step-stool + Origami Owl Shopkeeper ("Tiki")!
-    const stool = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.54), counterWood);
-    stool.position.set(0, 0.21, -0.68);
+    const stool = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.5), counterWood);
+    stool.position.set(0, 0.17, -0.58);
     stall.add(stool);
 
     const shopkeeper = createShopkeeperMesh();
-    const shopkeeperBaseY = 0.42;
-    shopkeeper.scale.setScalar(1.1);
-    shopkeeper.position.set(0, shopkeeperBaseY, -0.68);
+    const shopkeeperBaseY = 0.34;
+    shopkeeper.scale.setScalar(1.0);
+    shopkeeper.position.set(0, shopkeeperBaseY, -0.58);
     stall.add(shopkeeper);
 
     this.shopStalls.set(spaceId, {
@@ -2710,6 +2764,11 @@ export class BoardScene {
       this.camera.position.x - basePos.x,
       this.camera.position.z - basePos.z
     );
+    // Turn the villager smoothly to face the front dice camera!
+    let rotDiff = faceCamY - targetRig.group.rotation.y;
+    while (rotDiff > Math.PI) rotDiff -= Math.PI * 2;
+    while (rotDiff < -Math.PI) rotDiff += Math.PI * 2;
+    targetRig.group.rotation.y += rotDiff * Math.min(1, dt * 10);
     // Horizontal vector perpendicular to camera view so 2 dice sit neatly side-by-side facing viewer
     const rightX = Math.cos(faceCamY);
     const rightZ = -Math.sin(faceCamY);
@@ -2779,7 +2838,7 @@ export class BoardScene {
       const k = 1 - Math.exp(-15 * dt);
       this.dicePopScale = THREE.MathUtils.lerp(this.dicePopScale, 1.08, 1 - Math.exp(-11 * dt));
       for (const d of activeDice) {
-        d.group.rotation.x = THREE.MathUtils.lerp(d.group.rotation.x, 0.12, k);
+        d.group.rotation.x = THREE.MathUtils.lerp(d.group.rotation.x, 0, k);
         d.group.rotation.y = THREE.MathUtils.lerp(d.group.rotation.y, faceCamY, k);
         d.group.rotation.z = THREE.MathUtils.lerp(d.group.rotation.z, 0, k);
         d.group.scale.setScalar(this.dicePopScale);
@@ -2950,9 +3009,14 @@ export class BoardScene {
 
   private animateForkArrows(elapsed: number): void {
     for (const item of this.forkArrowMeshes) {
-      const amp = item.selected ? 0.22 : 0.09;
-      const speed = item.selected ? 6.2 : 3.2;
-      item.mesh.position.y = item.baseY + Math.sin(elapsed * speed) * amp;
+      const amp = item.selected ? 0.2 : 0.08;
+      const speed = item.selected ? 6.4 : 3.2;
+      const forwardPulse = item.selected ? (0.5 + 0.5 * Math.sin(elapsed * speed)) * 0.28 : 0;
+      item.mesh.position.set(
+        item.baseX + item.dirX * forwardPulse,
+        item.baseY + Math.sin(elapsed * speed) * amp,
+        item.baseZ + item.dirZ * forwardPulse
+      );
     }
   }
 
@@ -3030,6 +3094,11 @@ export class BoardScene {
       const p = rig ? rig.group.position : this.tmpVecC.set(0, 0, 0);
       desiredPos.set(p.x * 0.85, p.y + 7.6, p.z + 9.4);
       desiredLook.set(p.x, p.y + 0.9, p.z);
+    } else if (this.cameraMode === 'dice') {
+      const base = this.playerTargets[this.cameraTargetSeat] ?? this.villagers[this.cameraTargetSeat]?.group.position ?? new THREE.Vector3();
+      // Eye-level hero shot directly in front of the villager & floating 3D die so ONLY the rolled front face is prominent
+      desiredPos.set(base.x, base.y + 2.25, base.z + 5.75);
+      desiredLook.set(base.x, base.y + 1.8, base.z);
     } else if (this.cameraMode === 'claw') {
       const bp = this.clawBooth.group.position;
       const forward = this.tmpVecA.set(0, 0, 1).applyAxisAngle(
@@ -3072,7 +3141,8 @@ export class BoardScene {
       desiredLook.set(0.25, 1.75, 2.2);
     }
 
-    const alpha = 1 - Math.exp(-4.6 * dt);
+    const lerpRate = this.cameraMode === 'dice' ? 6.4 : 4.6;
+    const alpha = 1 - Math.exp(-lerpRate * dt);
     this.cameraPos.lerp(desiredPos, alpha);
     this.cameraLook.lerp(desiredLook, alpha);
 

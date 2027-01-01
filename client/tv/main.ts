@@ -65,6 +65,14 @@ muteBtn.addEventListener('click', () => {
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('keydown', () => audio.unlock(), { once: true });
 
+document.addEventListener('pointerdown', (ev) => {
+  const target = ev.target as HTMLElement | null;
+  const btn = target?.closest('button');
+  if (btn && !btn.disabled) {
+    audio.playButtonClick();
+  }
+});
+
 async function loadConnectionInfo(): Promise<void> {
   try {
     const res = await fetch('/api/connection-info');
